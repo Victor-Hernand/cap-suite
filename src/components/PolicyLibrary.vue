@@ -2,28 +2,20 @@
 import { computed, ref } from 'vue';
 import CapSegmented from '../design/vue/CapSegmented.vue';
 import type { Department } from '../data/departments';
-import {
-  labelOf,
-  policyCountLabel,
-  policyClassifications,
-  policyStatuses,
-  policyTypes,
-  visiblePolicyStatuses,
-} from '../data/policies';
-import { policyBadgeClass } from '../lib/policyBadges';
-import { formatVersionLine } from '../lib/dates';
+import { policyCountLabel, policyClassifications, policyTypes, visiblePolicyStatuses } from '../data/policies';
 import EmptyState from './EmptyState.vue';
-import { cardClass, fieldLabelClass, fieldSelectClass, sectionTitleClass, statusDotClass } from '../lib/capClasses';
+import PolicyDepartmentCard from './PolicyDepartmentCard.vue';
+import PolicyOverviewCard from './PolicyOverviewCard.vue';
+import { fieldLabelClass, fieldSelectClass, sectionTitleClass } from '../lib/capClasses';
 import {
   EMPTY_FILTERS,
   filterPolicies,
   filtersToQuery,
   groupPoliciesByDepartment,
   type PolicyCard,
+  type PolicyDepartmentGroup,
   type PolicyFilters,
 } from '../lib/policyFilter';
-
-type SelectFilterKey = Exclude<keyof PolicyFilters, 'status'>;
 
 const props = withDefaults(
   defineProps<{ policies?: PolicyCard[]; departments?: Department[]; initialFilters?: PolicyFilters }>(),
@@ -33,6 +25,9 @@ const props = withDefaults(
     initialFilters: () => ({ ...EMPTY_FILTERS }),
   },
 );
+
+// El departamento elegido cambia de vista con un enlace: dentro de una vista queda fijo.
+const selectedDepartment = props.initialFilters.department;
 
 const filters = ref<PolicyFilters>({ ...props.initialFilters });
 const visiblePolicies = computed(() => filterPolicies(props.policies, filters.value));
@@ -46,21 +41,32 @@ const statusItems = computed(() =>
   })),
 );
 
-const selectFilters = computed(() => [
-  {
-    key: 'department' as const,
-    label: 'Departamento',
-    emptyLabel: 'Todos',
-    options: props.departments.map((department) => ({ id: department.name, label: department.name })),
-  },
+const selectFilters = [
   { key: 'type' as const, label: 'Tipo', emptyLabel: 'Todos', options: policyTypes },
   { key: 'classification' as const, label: 'Clasificación', emptyLabel: 'Todas', options: policyClassifications },
-]);
+];
+
+type SelectFilterKey = (typeof selectFilters)[number]['key'];
+
+const departmentSummary = computed(() => {
+  const totalDepartments = departmentGroups.value.length;
+  const departmentWord = totalDepartments === 1 ? 'departamento' : 'departamentos';
+  return `${totalDepartments} ${departmentWord} con políticas · ${policyCountLabel(visiblePolicies.value.length)} en total`;
+});
+
+function departmentHref(group: PolicyDepartmentGroup): string | undefined {
+  if (!group.slug) return undefined;
+  return `/politicas?${filtersToQuery({ ...filters.value, department: group.department }, props.departments)}`;
+}
 
 function applyFilters(next: PolicyFilters) {
   filters.value = next;
   const query = filtersToQuery(next, props.departments);
-  history.replaceState(null, '', query ? `?${query}` : window.location.pathname);
+  history.replaceState(history.state, '', query ? `?${query}` : window.location.pathname);
+}
+
+function clearFilters() {
+  applyFilters({ ...EMPTY_FILTERS, department: selectedDepartment });
 }
 
 function updateStatus(status: string) {
@@ -77,19 +83,21 @@ function updateSelectFilter(key: SelectFilterKey, event: Event) {
     v-if="props.policies.length === 0"
     icon="file-document-outline"
     title="Aún no hay políticas publicadas"
-    detail="Cuando se publique la primera, aparecerá aquí agrupada por departamento."
+    :detail="selectedDepartment
+      ? 'Cuando este departamento publique su primera política, aparecerá aquí.'
+      : 'Cuando se publique la primera, aparecerá aquí agrupada por departamento.'"
   />
 
   <template v-else>
-    <form class="flex flex-col gap-4" role="search" aria-label="Filtrar políticas" @submit.prevent>
+    <form class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between" role="search" aria-label="Filtrar políticas" @submit.prevent>
       <CapSegmented
-        class="self-start"
+        class="self-start lg:self-auto"
         :model-value="filters.status"
         label="Filtrar por estado"
         :items="statusItems"
         @update:model-value="updateStatus"
       />
-      <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:w-[28rem]">
         <div v-for="filter in selectFilters" :key="filter.key">
           <label :for="`policy-filter-${filter.key}`" :class="fieldLabelClass">{{ filter.label }}</label>
           <select
@@ -105,59 +113,38 @@ function updateSelectFilter(key: SelectFilterKey, event: Event) {
       </div>
     </form>
 
-    <p class="text-sm text-cap-text-soft tabular-nums" aria-live="polite">{{ policyCountLabel(visiblePolicies.length) }}</p>
-
     <EmptyState
       v-if="visiblePolicies.length === 0"
       filtered
       icon="filter-off-outline"
       title="Ninguna política coincide con los filtros"
-      detail="Prueba con otro estado, tipo o departamento."
+      detail="Prueba con otro estado, tipo o clasificación."
     >
-      <button type="button" class="cap-button cap-button--secondary" @click="applyFilters({ ...EMPTY_FILTERS })">
-        Limpiar filtros
-      </button>
+      <button type="button" class="cap-button cap-button--secondary" @click="clearFilters">Limpiar filtros</button>
     </EmptyState>
 
-    <template v-else>
-      <section
-        v-for="group in departmentGroups"
-        :key="group.department"
-        :aria-label="group.department"
-        :class="cardClass"
-      >
-        <div class="flex items-baseline justify-between gap-4">
-          <h2 :class="sectionTitleClass">
-            <a
-              v-if="group.slug"
-              :href="`/departamentos/${group.slug}`"
-              class="underline decoration-gray-400 underline-offset-2 hover:decoration-current"
-            >{{ group.department }}</a>
-            <template v-else>{{ group.department }}</template>
-          </h2>
-          <span class="shrink-0 text-xs text-cap-text-soft tabular-nums">{{ policyCountLabel(group.policies.length) }}</span>
-        </div>
-        <ul class="mt-3 divide-y divide-cap-divider">
-          <li v-for="policy in group.policies" :key="policy.slug">
-            <a
-              :href="`/politicas/${policy.slug}`"
-              class="-mx-3 flex flex-col gap-2 rounded-cap-control px-3 py-3 transition-colors duration-cap-fast ease-cap hover:bg-cap-card-2 sm:flex-row sm:items-center sm:justify-between"
-            >
-              <span class="min-w-0">
-                <span class="block text-sm font-medium text-cap-brand dark:text-cap-brand-soft">{{ policy.title }}</span>
-                <span class="mt-1.5 flex flex-wrap gap-1.5">
-                  <span :class="policyBadgeClass(policy.type)">{{ labelOf(policyTypes, policy.type) }}</span>
-                  <span :class="policyBadgeClass(policy.status)"><span :class="statusDotClass" />{{ labelOf(policyStatuses, policy.status) }}</span>
-                  <span :class="policyBadgeClass(policy.classification)">{{ labelOf(policyClassifications, policy.classification) }}</span>
-                </span>
-              </span>
-              <span v-if="policy.version" class="shrink-0 text-xs text-cap-text-soft tabular-nums">
-                {{ formatVersionLine(policy.version, policy.effectiveDate) }}
-              </span>
-            </a>
-          </li>
-        </ul>
-      </section>
-    </template>
+    <section v-else-if="selectedDepartment" aria-label="Políticas del departamento" class="flex flex-col gap-4">
+      <p class="text-sm text-cap-text-soft tabular-nums" aria-live="polite">
+        {{ policyCountLabel(visiblePolicies.length) }} · cada una reúne sus documentos, infografías y videos
+      </p>
+      <div class="cap-stagger grid grid-cols-1 gap-6 xl:grid-cols-2">
+        <PolicyOverviewCard v-for="policy in visiblePolicies" :key="policy.slug" :policy="policy" />
+      </div>
+    </section>
+
+    <section v-else aria-labelledby="policy-departments-title" class="flex flex-col gap-4">
+      <div>
+        <h2 id="policy-departments-title" :class="sectionTitleClass">Departamentos</h2>
+        <p class="mt-1 text-sm text-cap-text-soft tabular-nums" aria-live="polite">{{ departmentSummary }}</p>
+      </div>
+      <div class="cap-stagger grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+        <PolicyDepartmentCard
+          v-for="group in departmentGroups"
+          :key="group.department"
+          :group="group"
+          :href="departmentHref(group)"
+        />
+      </div>
+    </section>
   </template>
 </template>

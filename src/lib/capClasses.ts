@@ -50,3 +50,7 @@ export const sectionSubtitleClass = 'font-display text-base font-semibold text-g
 export const tableLinkClass = 'font-medium text-cap-brand hover:underline dark:text-cap-brand-soft';
 
 export const inlineLinkClass = 'underline decoration-gray-400 underline-offset-2 hover:decoration-current';
+
+export const liftOnHoverClass = 'transition-transform duration-cap-fast ease-cap hover:-translate-y-0.5';
+
+export const textActionLinkClass = 'text-sm font-semibold text-cap-brand hover:underline dark:text-cap-brand-soft';

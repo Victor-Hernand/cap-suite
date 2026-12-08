@@ -5,6 +5,7 @@ import { readEnv } from './env';
 import { slugify } from './slug';
 import { duplicateKey } from './fieldRules';
 import { DEFAULT_DEPARTMENTS, LEGACY_DEPARTMENT_NAMES } from '../data/departments';
+import { inferAttachmentSection, type AttachmentKind } from '../data/policies';
 
 export type Db = Database.Database;
 
@@ -107,6 +108,7 @@ CREATE TABLE IF NOT EXISTS policy_attachments (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   policy_id INTEGER NOT NULL REFERENCES policies(id) ON DELETE CASCADE,
   kind TEXT NOT NULL,
+  section TEXT NOT NULL DEFAULT 'document',
   label TEXT NOT NULL,
   url TEXT,
   file_path TEXT,
@@ -171,11 +173,13 @@ CREATE TABLE IF NOT EXISTS department_notices (
 );
 `;
 
-function ensureColumn(db: Db, table: string, column: string, definition: string): void {
+function hasColumn(db: Db, table: string, column: string): boolean {
   const columns = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
-  if (!columns.some((entry) => entry.name === column)) {
-    db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
-  }
+  return columns.some((entry) => entry.name === column);
+}
+
+function ensureColumn(db: Db, table: string, column: string, definition: string): void {
+  if (!hasColumn(db, table, column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
 }
 
 export function openDb(path = readEnv('DATABASE_PATH') ?? 'data/cap-suite.db'): Db {
@@ -186,6 +190,7 @@ export function openDb(path = readEnv('DATABASE_PATH') ?? 'data/cap-suite.db'): 
   db.exec(SCHEMA);
   ensureColumn(db, 'companies', 'logo_path', 'TEXT');
   ensureColumn(db, 'contacts', 'photo_path', 'TEXT');
+  migrateAttachmentSections(db);
   migrateSingleManual(db);
   migrateDepartmentNames(db);
   seedDefaultDepartments(db);
@@ -216,6 +221,25 @@ function migrateSingleManual(db: Db): void {
     }
     db.exec('DROP TABLE settings');
   })();
+}
+
+/** Agrega la columna section a los anexos y les da la sección que les corresponde por tipo y archivo. */
+function migrateAttachmentSections(db: Db): void {
+  if (hasColumn(db, 'policy_attachments', 'section')) return;
+  db.transaction(() => {
+    db.exec("ALTER TABLE policy_attachments ADD COLUMN section TEXT NOT NULL DEFAULT 'document'");
+    backfillAttachmentSections(db);
+  })();
+}
+
+/** Asigna a cada anexo la sección que se deduce de su tipo y su archivo; el llamador decide la transacción. */
+export function backfillAttachmentSections(db: Db): void {
+  const attachments = db.prepare('SELECT id, kind, file_path AS filePath FROM policy_attachments').all() as
+    { id: number; kind: AttachmentKind; filePath: string | null }[];
+  const update = db.prepare('UPDATE policy_attachments SET section = ? WHERE id = ?');
+  for (const attachment of attachments) {
+    update.run(inferAttachmentSection(attachment.kind, attachment.filePath), attachment.id);
+  }
 }
 
 export const DEPARTMENT_NAME_COLUMNS = [

@@ -5,7 +5,7 @@ import type { Column, Field } from '../../components/admin/types';
 import { FIELD_MAX } from '../../lib/fieldRules';
 import { getDb, listManuals } from '../../lib/db';
 import { statusBadgeClass } from '../../design/statuses.js';
-import { brandTileClass } from '../../lib/capClasses';
+import { brandTileClass, cardClass, liftOnHoverClass } from '../../lib/capClasses';
 
 const manuals = listManuals(getDb()).map((manual) => ({
   ...manual,
@@ -48,7 +48,7 @@ const fields: Field[] = [
       {manuals.map((manual) => (
         <a
           href={`/admin/manual/${manual.id}`}
-          class="flex flex-col rounded-cap-card border border-cap-divider bg-cap-card p-5 transition-transform duration-cap-fast ease-cap hover:-translate-y-0.5"
+          class={`flex flex-col ${cardClass} ${liftOnHoverClass}`}
         >
           <span class="flex items-start gap-3">
             <span class={brandTileClass} aria-hidden="true">

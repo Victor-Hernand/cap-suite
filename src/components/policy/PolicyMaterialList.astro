@@ -1,0 +1,45 @@
+---
+import type { attachmentSections } from '../../data/policies';
+import type { PolicyMaterial } from '../../lib/policyMaterials';
+import { brandTileClass } from '../../lib/capClasses';
+
+interface Props {
+  materials: PolicyMaterial[];
+  section: (typeof attachmentSections)[number];
+}
+
+const { materials, section } = Astro.props;
+---
+
+<ul class="divide-y divide-cap-divider overflow-hidden rounded-cap-control border border-cap-divider">
+  {materials.map((material) => (
+    <li class="flex flex-wrap items-center gap-4 px-4 py-4 transition-colors duration-cap-fast ease-cap hover:bg-cap-card-2">
+      {material.previewUrl ? (
+        <img src={material.previewUrl} alt="" loading="lazy" class="h-14 w-20 shrink-0 rounded-cap-control border border-cap-divider object-cover" />
+      ) : material.format ? (
+        <span class="flex h-12 w-10 shrink-0 items-end justify-center rounded-md border-2 border-cap-brand pb-1 text-xs font-bold text-cap-brand dark:border-cap-brand-soft dark:text-cap-brand-soft" aria-hidden="true">
+          {material.format.slice(0, 4)}
+        </span>
+      ) : (
+        <span class={brandTileClass} aria-hidden="true"><i class={`mdi mdi-${section.icon} text-xl leading-none`}></i></span>
+      )}
+      <div class="min-w-0 flex-1 basis-40">
+        <p class="text-sm font-semibold text-gray-900 dark:text-gray-100">{material.title}</p>
+        <p class="mt-0.5 text-xs text-cap-text-soft tabular-nums">{material.detail}</p>
+      </div>
+      <div class="ml-auto flex shrink-0 gap-2">
+        {material.openUrl && (
+          <a href={material.openUrl} target="_blank" rel="noopener" class="cap-button cap-button--secondary">
+            {material.format === null && <i class={`mdi mdi-${section.openIcon} text-xl leading-none`} aria-hidden="true"></i>}
+            {section.openLabel}<span class="sr-only">: {material.title} (se abre en una pestaña nueva)</span>
+          </a>
+        )}
+        {material.downloadUrl && (
+          <a href={material.downloadUrl} download class="cap-button cap-button--secondary">
+            <i class="mdi mdi-download text-xl leading-none" aria-hidden="true"></i>Descargar<span class="sr-only">: {material.title}</span>
+          </a>
+        )}
+      </div>
+    </li>
+  ))}
+</ul>

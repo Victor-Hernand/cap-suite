@@ -1,0 +1,72 @@
+---
+import PolicyBadges from '../PolicyBadges.astro';
+import type { PolicyDetail } from '../../lib/policies';
+import { brandTileClass, cardClass, sectionSubtitleClass, sectionTitleClass } from '../../lib/capClasses';
+
+interface Props {
+  policy: PolicyDetail;
+}
+
+const { policy } = Astro.props;
+
+const textSections = [
+  { title: 'Objetivo', icon: 'target', text: policy.objective },
+  { title: 'Ámbito de aplicación', icon: 'account-group-outline', text: policy.scope },
+].filter((section) => section.text);
+
+const proseClass = 'whitespace-pre-line text-sm leading-relaxed text-gray-700 dark:text-gray-300';
+const numberBadgeClass =
+  'flex h-8 w-8 items-center justify-center rounded-full bg-cap-red-200 font-display text-sm font-semibold text-cap-red-800 dark:bg-cap-red-600/20 dark:text-cap-brand-soft';
+---
+
+<article class={cardClass} aria-labelledby="policy-information-title">
+  <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+    <h2 id="policy-information-title" class={sectionTitleClass}>Información de la política</h2>
+    <span class="text-sm text-cap-text-soft">Qué dice y a quién aplica</span>
+  </div>
+
+  <div class="mt-4">
+    <PolicyBadges
+      type={policy.type}
+      status={policy.status}
+      classification={policy.classification}
+      version={policy.version}
+      effectiveDate={policy.effectiveDate}
+    />
+  </div>
+
+  {policy.summary && (
+    <p class="mt-4 rounded-cap-control border-l-4 border-cap-brand bg-cap-card-2 px-4 py-3 text-sm leading-relaxed text-gray-800 dark:border-cap-brand-soft dark:text-gray-200">
+      <strong class="font-semibold text-gray-900 dark:text-gray-100">Resumen:</strong> {policy.summary}
+    </p>
+  )}
+
+  {textSections.length > 0 && (
+    <div class="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">
+      {textSections.map((section) => (
+        <section class="rounded-cap-control border border-cap-divider bg-cap-card-2 p-4">
+          <div class="mb-2 flex items-center gap-3">
+            <span class={brandTileClass} aria-hidden="true"><i class={`mdi mdi-${section.icon} text-xl leading-none`}></i></span>
+            <h3 class={sectionSubtitleClass}>{section.title}</h3>
+          </div>
+          <p class={proseClass}>{section.text}</p>
+        </section>
+      ))}
+    </div>
+  )}
+
+  {policy.guidelines.length > 0 && (
+    <section class="mt-6" aria-labelledby="policy-guidelines-title">
+      <h3 id="policy-guidelines-title" class={sectionSubtitleClass}>Lineamientos</h3>
+      <ol class="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3">
+        {policy.guidelines.map((guideline, index) => (
+          <li class="rounded-cap-control border border-cap-divider bg-cap-card p-4">
+            <span class={numberBadgeClass} aria-hidden="true">{index + 1}</span>
+            <h4 class="mt-3 font-display text-sm font-semibold text-gray-900 dark:text-gray-100">{guideline.title}</h4>
+            <p class={`mt-1 ${proseClass}`}>{guideline.body}</p>
+          </li>
+        ))}
+      </ol>
+    </section>
+  )}
+</article>

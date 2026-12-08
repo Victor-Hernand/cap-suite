@@ -1,14 +1,23 @@
 import {
+  attachmentSections,
   visiblePolicyStatusIds,
   type AttachmentKind,
+  type AttachmentSection,
   type PolicyClassification,
   type PolicyStatus,
   type PolicyType,
 } from '../data/policies';
 import { uniqueSlug, type Db } from './db';
+import { groupBy } from '../design/vue/helpers.js';
 
 export interface PolicyGuideline { title: string; body: string }
-export interface PolicyAttachment { kind: AttachmentKind; label: string; url: string | null; filePath: string | null }
+export interface PolicyAttachment {
+  kind: AttachmentKind;
+  section: AttachmentSection;
+  label: string;
+  url: string | null;
+  filePath: string | null;
+}
 export interface PolicyVersion { version: string; date: string; author: string; reason: string }
 
 export interface PolicyContentInput {
@@ -41,7 +50,18 @@ export interface PolicySummary {
   status: PolicyStatus;
   version: string | null;
   effectiveDate: string | null;
+  /** Fecha (YYYY-MM-DD) del último guardado. */
+  updatedAt: string;
 }
+
+export type AttachmentsBySection<Item> = Record<AttachmentSection, Item[]>;
+
+/** Tarjeta pública: el resumen más los nombres de sus materiales por sección. */
+export interface PolicyCardSummary extends PolicySummary {
+  materials: AttachmentsBySection<string>;
+}
+
+const OFFICIAL_DOCUMENT_LABEL = 'Documento oficial';
 
 export interface PolicyRow extends Omit<PolicyContentInput, 'guidelines' | 'attachments' | 'versions'> {
   id: number;
@@ -68,18 +88,67 @@ const POLICY_SELECT = `SELECT id, slug, title, department, type, classification,
 const VISIBLE_STATUS_CONDITION = `status IN (${visiblePolicyStatusIds.map((id) => `'${id}'`).join(', ')})`;
 
 const SUMMARY_SELECT = `SELECT id, slug, title, department, type, classification, status, version,
-  effective_date AS effectiveDate FROM policies`;
+  effective_date AS effectiveDate, date(updated_at) AS updatedAt FROM policies`;
 
 export function listPolicies(db: Db): PolicySummary[] {
   return db.prepare(`${SUMMARY_SELECT} ORDER BY title, id`).all() as PolicySummary[];
 }
 
+function visibleWhere(department: string | undefined): { where: string; parameters: string[] } {
+  if (department === undefined) return { where: VISIBLE_STATUS_CONDITION, parameters: [] };
+  return { where: `${VISIBLE_STATUS_CONDITION} AND department = ?`, parameters: [department] };
+}
+
 export function listVisiblePolicies(db: Db, department?: string): PolicySummary[] {
-  const departmentCondition = department === undefined ? '' : 'AND department = ?';
-  const parameters = department === undefined ? [] : [department];
-  return db
-    .prepare(`${SUMMARY_SELECT} WHERE ${VISIBLE_STATUS_CONDITION} ${departmentCondition} ORDER BY title, id`)
-    .all(...parameters) as PolicySummary[];
+  const { where, parameters } = visibleWhere(department);
+  return db.prepare(`${SUMMARY_SELECT} WHERE ${where} ORDER BY title, id`).all(...parameters) as PolicySummary[];
+}
+
+export function groupAttachmentsBySection<Item extends { section: AttachmentSection }>(
+  attachments: Item[],
+): AttachmentsBySection<Item> {
+  const groups = Object.fromEntries(attachmentSections.map((section) => [section.id, [] as Item[]]));
+  for (const attachment of attachments) groups[attachment.section].push(attachment);
+  return groups as AttachmentsBySection<Item>;
+}
+
+export function mapSections<From, To>(
+  groups: AttachmentsBySection<From>,
+  mapItem: (item: From) => To,
+): AttachmentsBySection<To> {
+  return Object.fromEntries(attachmentSections.map(({ id }) => [id, groups[id].map(mapItem)])) as AttachmentsBySection<To>;
+}
+
+/** Materiales de una política por sección: el documento oficial, si lo hay, encabeza los documentos. */
+export function groupMaterialsBySection<Item extends { section: AttachmentSection }>(
+  officialDocument: NoInfer<Item> | null,
+  attachments: Item[],
+): AttachmentsBySection<Item> {
+  return groupAttachmentsBySection(officialDocument ? [officialDocument, ...attachments] : attachments);
+}
+
+interface CardAttachment { policyId: number; section: AttachmentSection; label: string }
+
+/** Políticas visibles, de todos los departamentos o de uno, con los nombres de sus materiales. */
+export function listVisiblePolicyCards(db: Db, department?: string): PolicyCardSummary[] {
+  const { where, parameters } = visibleWhere(department);
+  const officialPolicyIds = new Set(
+    db.prepare(`SELECT id FROM policies WHERE official_file_path IS NOT NULL AND ${where}`).pluck().all(...parameters),
+  );
+  const attachments = db
+    .prepare(`SELECT policy_id AS policyId, section, label FROM policy_attachments
+      JOIN policies ON policies.id = policy_attachments.policy_id
+      WHERE ${where} ORDER BY policy_attachments.sort_order, policy_attachments.id`)
+    .all(...parameters) as CardAttachment[];
+  const attachmentsByPolicy = groupBy(attachments, (attachment: CardAttachment) => attachment.policyId) as
+    Map<number, CardAttachment[]>;
+  return listVisiblePolicies(db, department).map((policy) => {
+    const officialDocument = officialPolicyIds.has(policy.id)
+      ? { policyId: policy.id, section: 'document' as const, label: OFFICIAL_DOCUMENT_LABEL }
+      : null;
+    const sections = groupMaterialsBySection(officialDocument, attachmentsByPolicy.get(policy.id) ?? []);
+    return { ...policy, materials: mapSections(sections, ({ label }) => label) };
+  });
 }
 
 export function getPolicy(db: Db, id: number): PolicyDetail | null {
@@ -97,7 +166,7 @@ function withChildren(db: Db, row: PolicyRow): PolicyDetail {
     ...row,
     guidelines: db.prepare('SELECT title, body FROM policy_guidelines WHERE policy_id = ? ORDER BY sort_order, id')
       .all(row.id) as PolicyGuideline[],
-    attachments: db.prepare(`SELECT kind, label, url, file_path AS filePath FROM policy_attachments
+    attachments: db.prepare(`SELECT kind, section, label, url, file_path AS filePath FROM policy_attachments
       WHERE policy_id = ? ORDER BY sort_order, id`).all(row.id) as PolicyAttachment[],
     versions: db.prepare('SELECT version, date, author, reason FROM policy_versions WHERE policy_id = ? ORDER BY date DESC, version DESC')
       .all(row.id) as PolicyVersion[],
@@ -130,8 +199,9 @@ function replaceChildren(db: Db, policyId: number, input: PolicyContentInput): v
   const insertGuideline = db.prepare(`INSERT INTO policy_guidelines (policy_id, title, body, sort_order)
     VALUES (@policyId, @title, @body, @sortOrder)`);
   input.guidelines.forEach((guideline, sortOrder) => insertGuideline.run({ ...guideline, policyId, sortOrder }));
-  const insertAttachment = db.prepare(`INSERT INTO policy_attachments (policy_id, kind, label, url, file_path, sort_order)
-    VALUES (@policyId, @kind, @label, @url, @filePath, @sortOrder)`);
+  const insertAttachment = db.prepare(`INSERT INTO policy_attachments
+    (policy_id, kind, section, label, url, file_path, sort_order)
+    VALUES (@policyId, @kind, @section, @label, @url, @filePath, @sortOrder)`);
   input.attachments.forEach((attachment, sortOrder) => insertAttachment.run({ ...attachment, policyId, sortOrder }));
   const insertVersion = prepareVersionInsert(db);
   input.versions.forEach((entry) => insertVersion.run({ ...entry, policyId }));

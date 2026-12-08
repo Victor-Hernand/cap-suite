@@ -2,7 +2,7 @@
 import AdminLayout from '../../layouts/AdminLayout.astro';
 import { getDb, counts, listRecentResources } from '../../lib/db';
 import EmptyState from '../../components/EmptyState.astro';
-import { cardClass, sectionTitleClass } from '../../lib/capClasses';
+import { cardClass, liftOnHoverClass, sectionTitleClass } from '../../lib/capClasses';
 import { resourceTypes } from '../../data/categories';
 import { statusBadgeClass } from '../../design/statuses.js';
 
@@ -21,8 +21,8 @@ const resourceTypeLabel = (type: string) => resourceTypes.find((resourceType) =>
 
 const figureCardClass = (featured: boolean) =>
   featured
-    ? 'block rounded-cap-card bg-cap-gradient-featured p-5 text-white transition-transform duration-cap-fast ease-cap hover:-translate-y-0.5'
-    : 'block rounded-cap-card border border-cap-divider bg-cap-card p-5 transition-transform duration-cap-fast ease-cap hover:-translate-y-0.5';
+    ? `block rounded-cap-card bg-cap-gradient-featured p-5 text-white ${liftOnHoverClass}`
+    : `block ${cardClass} ${liftOnHoverClass}`;
 ---
 
 <AdminLayout title="Panel">

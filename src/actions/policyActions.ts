@@ -61,12 +61,12 @@ async function resolveAttachment(
   files: File[],
   uploads: TrackedUploads,
 ): Promise<PolicyAttachment> {
-  const { kind, label } = attachment;
-  if (kind !== 'file') return { kind, label, url: attachment.url!.trim(), filePath: null };
-  if (attachment.fileIndex == null) return { kind, label, url: null, filePath: attachment.filePath! };
+  const { kind, section, label } = attachment;
+  if (kind !== 'file') return { kind, section, label, url: attachment.url!.trim(), filePath: null };
+  if (attachment.fileIndex == null) return { kind, section, label, url: null, filePath: attachment.filePath! };
   const file = files[attachment.fileIndex];
   if (!hasFile(file)) throw badRequest(`Anexo ${position}: el archivo no llegó al servidor. Vuelve a seleccionarlo.`);
-  return { kind, label, url: null, filePath: await uploads.store(file) };
+  return { kind, section, label, url: null, filePath: await uploads.store(file) };
 }
 
 async function resolveAttachments(form: PolicyForm, uploads: TrackedUploads): Promise<PolicyAttachment[]> {

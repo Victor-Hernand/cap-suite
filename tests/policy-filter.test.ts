@@ -3,6 +3,7 @@ import {
   EMPTY_FILTERS,
   filterPolicies,
   filtersFromQuery,
+  countPoliciesByStatus,
   filtersToQuery,
   groupPoliciesByDepartment,
   type PolicyCard,
@@ -20,6 +21,8 @@ function card(overrides: Partial<PolicyCard>): PolicyCard {
     status: 'active',
     version: 'v1.0',
     effectiveDate: '2026-06-02',
+    updatedAt: '2026-06-02',
+    materials: { document: [], infographic: [], video: [] },
     ...overrides,
   };
 }
@@ -105,4 +108,18 @@ test('todayIsoDate usa la fecha local, no la UTC', () => {
   vi.setSystemTime(new Date(2026, 0, 5, 23, 30));
   expect(todayIsoDate()).toBe('2026-01-05');
   vi.useRealTimers();
+});
+
+describe('countPoliciesByStatus', () => {
+  test('cuenta en singular y plural y omite los estados sin políticas', () => {
+    const policies = [card({ status: 'active' }), card({ status: 'active' }), card({ status: 'under-review' })];
+    expect(countPoliciesByStatus(policies)).toEqual([
+      { status: 'active', label: '2 vigentes' },
+      { status: 'under-review', label: '1 en revisión' },
+    ]);
+  });
+
+  test('una obsoleta va en singular', () => {
+    expect(countPoliciesByStatus([card({ status: 'obsolete' })])).toEqual([{ status: 'obsolete', label: '1 obsoleta' }]);
+  });
 });
