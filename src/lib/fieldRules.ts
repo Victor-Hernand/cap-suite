@@ -46,6 +46,12 @@ function megabytesLabel(bytes: number): string {
   return `${(bytes / MEGABYTE).toLocaleString('es', { maximumFractionDigits: 1 })} MB`;
 }
 
+/** "240 KB" por debajo de un mega, "1,8 MB" desde ahí. */
+export function formatFileSize(bytes: number): string {
+  if (bytes < MEGABYTE) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return megabytesLabel(bytes);
+}
+
 /** Mensaje si los archivos del formulario suman más de lo que admite un guardado, o null. */
 export function oversizedUploadTotalMessage(formData: FormData): string | null {
   const totalBytes = [...formData.values()]

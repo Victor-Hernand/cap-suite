@@ -13,7 +13,7 @@ import { draftInput } from './policyFixtures';
 function storedPolicy(): PolicyDetail {
   return {
     ...draftInput({
-      attachments: [{ kind: 'file', label: 'Formato', url: null, filePath: 'policies/formato-abc.pdf' }],
+      attachments: [{ kind: 'file', section: 'document', label: 'Formato', url: null, filePath: 'policies/formato-abc.pdf' }],
       versions: [{ version: 'v1.0', date: '2025-01-10', author: 'Mejora Continua', reason: 'Primera versión' }],
     }),
     id: 7,
@@ -60,10 +60,10 @@ test('los anexos existentes conservan su archivo y los nuevos apuntan a attachme
 
   expect(formData.get('id')).toBe('7');
   expect(JSON.parse(String(formData.get('attachments')))).toEqual([
-    { kind: 'file', label: 'Formato', filePath: 'policies/formato-abc.pdf' },
-    { kind: 'file', label: 'Instructivo', fileIndex: 0 },
-    { kind: 'link', label: 'Portal', url: 'https://cap.hn' },
-    { kind: 'file', label: 'Anexo B', fileIndex: 1 },
+    { kind: 'file', section: 'document', label: 'Formato', filePath: 'policies/formato-abc.pdf' },
+    { kind: 'file', section: 'document', label: 'Instructivo', fileIndex: 0 },
+    { kind: 'link', section: 'document', label: 'Portal', url: 'https://cap.hn' },
+    { kind: 'file', section: 'document', label: 'Anexo B', fileIndex: 1 },
   ]);
   expect(formData.getAll('attachmentFiles').map((file) => (file as File).name)).toEqual(['instructivo.pdf', 'anexo-b.pdf']);
   expect(JSON.parse(String(formData.get('versions')))).toEqual(storedPolicy().versions);
@@ -91,8 +91,8 @@ test('un anexo con archivo elegido que pasa a enlace envía url y no consume fil
   );
   const formData = buildPolicyFormData(state, null);
   expect(JSON.parse(String(formData.get('attachments')))).toEqual([
-    { kind: 'link', label: 'Ahora enlace', url: 'https://cap.hn/x' },
-    { kind: 'file', label: 'Archivo', fileIndex: 0 },
+    { kind: 'link', section: 'document', label: 'Ahora enlace', url: 'https://cap.hn/x' },
+    { kind: 'file', section: 'document', label: 'Archivo', fileIndex: 0 },
   ]);
   expect(formData.getAll('attachmentFiles').map((file) => (file as File).name)).toEqual(['real.pdf']);
 });
@@ -101,5 +101,5 @@ test('un anexo guardado al que se le elige otro archivo envía fileIndex y no fi
   const state = createEditorState(storedPolicy());
   state.attachments[0].file = pdf('reemplazo.pdf');
   const [attachment] = JSON.parse(String(buildPolicyFormData(state, 7).get('attachments')));
-  expect(attachment).toEqual({ kind: 'file', label: 'Formato', fileIndex: 0 });
+  expect(attachment).toEqual({ kind: 'file', section: 'document', label: 'Formato', fileIndex: 0 });
 });

@@ -1,8 +1,8 @@
 import { findDepartmentByName, findDepartmentBySlug, type Department } from '../data/departments';
 import { policyClassifications, policyTypes, visiblePolicyStatusIds, type PolicyStatus } from '../data/policies';
-import type { PolicySummary } from './policies';
+import type { PolicyCardSummary } from './policies';
 
-export type PolicyCard = Omit<PolicySummary, 'id'>;
+export type PolicyCard = Omit<PolicyCardSummary, 'id'>;
 
 export interface PolicyFilters {
   department: string;
@@ -59,6 +59,26 @@ export function groupPoliciesByDepartment(
     groups.push({ department, slug: undefined, policies: departmentPolicies });
   }
   return groups;
+}
+
+const STATUS_COUNT_WORDS: { status: PolicyStatus; singular: string; plural: string }[] = [
+  { status: 'active', singular: 'vigente', plural: 'vigentes' },
+  { status: 'under-review', singular: 'en revisión', plural: 'en revisión' },
+  { status: 'obsolete', singular: 'obsoleta', plural: 'obsoletas' },
+];
+
+export interface PolicyStatusCount {
+  status: PolicyStatus;
+  label: string;
+}
+
+/** "2 vigentes", "1 en revisión"…, en el orden de los estados y sin los que no tienen políticas. */
+export function countPoliciesByStatus(policies: PolicyCard[]): PolicyStatusCount[] {
+  return STATUS_COUNT_WORDS.flatMap(({ status, singular, plural }) => {
+    const total = policies.filter((policy) => policy.status === status).length;
+    if (total === 0) return [];
+    return [{ status, label: `${total} ${total === 1 ? singular : plural}` }];
+  });
 }
 
 function validOrEmpty(value: string | null, validIds: readonly string[]): string {

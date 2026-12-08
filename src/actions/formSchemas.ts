@@ -1,7 +1,7 @@
 import { z } from 'astro/zod';
 import { appCategories, resourceTypes } from '../data/categories';
 import { noticeKinds } from '../data/departments';
-import { attachmentKinds, policyClassifications, policyStatuses, policyTypes } from '../data/policies';
+import { attachmentKinds, attachmentSections, policyClassifications, policyStatuses, policyTypes } from '../data/policies';
 import { FIELD_MAX, PHONE_HINT, VERSION_PATTERN, isHttpUrl, isIsoDate, normalizePhone } from '../lib/fieldRules';
 import { loomEmbedUrl } from '../lib/loom';
 import { getDb } from '../lib/db';
@@ -179,6 +179,7 @@ const guidelineItem = z.object({
 const attachmentItem = z
   .object({
     kind: listEnum(idsOf(attachmentKinds), 'Elige un tipo de anexo de la lista.'),
+    section: listEnum(idsOf(attachmentSections), 'Elige una sección de la lista.'),
     label: requiredText('El nombre', FIELD_MAX.name),
     url: z.string().trim().max(FIELD_MAX.url).nullish(),
     filePath: z.string().trim().max(FIELD_MAX.url).nullish(),

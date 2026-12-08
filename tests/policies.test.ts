@@ -63,7 +63,7 @@ test('updatePolicy reemplaza hijos y admite historial con fechas pasadas', () =>
   const policy = createPolicy(db, draftInput());
   const updated = updatePolicy(db, policy.id, draftInput({
     guidelines: [{ title: 'Grabación obligatoria', body: 'Toda reunión se graba.' }],
-    attachments: [{ kind: 'link', label: 'SharePoint', url: 'https://cap.sharepoint.com/x', filePath: null }],
+    attachments: [{ kind: 'link', section: 'document', label: 'SharePoint', url: 'https://cap.sharepoint.com/x', filePath: null }],
     versions: [
       { version: 'v1.0', date: '2025-07-20', author: 'G. Administrativa', reason: 'Primera emisión' },
       { version: 'v2.0', date: '2026-01-15', author: 'Moisés', reason: 'Revisión anual' },
@@ -78,7 +78,7 @@ test('borrar una política borra sus hijos y devuelve sus archivos', () => {
   const db = openDb(':memory:');
   const policy = createPolicy(db, draftInput({
     officialFilePath: 'policies/oficial-aa11.pdf',
-    attachments: [{ kind: 'file', label: 'Matriz', url: null, filePath: 'policies/matriz-bb22.pdf' }],
+    attachments: [{ kind: 'file', section: 'document', label: 'Matriz', url: null, filePath: 'policies/matriz-bb22.pdf' }],
   }));
   const deleted = deletePolicy(db, policy.id)!;
   expect(policyFilePaths(deleted)).toEqual(['policies/oficial-aa11.pdf', 'policies/matriz-bb22.pdf']);
@@ -145,8 +145,8 @@ test('updatePolicy conserva la versión y vigencia publicadas y el orden recibid
     { title: 'Alfa', body: 'Segundo.' },
   ];
   const attachments: PolicyAttachment[] = [
-    { kind: 'link', label: 'Portal', url: 'https://cap.hn/portal', filePath: null },
-    { kind: 'file', label: 'Anexo', url: null, filePath: 'policies/anexo-cc33.pdf' },
+    { kind: 'link', section: 'document', label: 'Portal', url: 'https://cap.hn/portal', filePath: null },
+    { kind: 'file', section: 'document', label: 'Anexo', url: null, filePath: 'policies/anexo-cc33.pdf' },
   ];
   const updated = updatePolicy(db, published.id, draftInput({
     status: 'under-review',

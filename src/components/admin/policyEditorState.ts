@@ -1,4 +1,4 @@
-import type { AttachmentKind } from '../../data/policies';
+import type { AttachmentKind, AttachmentSection } from '../../data/policies';
 import type { PolicyAttachment, PolicyDetail } from '../../lib/policies';
 
 const SCALAR_FIELD_NAMES = [
@@ -24,6 +24,7 @@ export interface GuidelineDraft { key: string; title: string; body: string }
 export interface AttachmentDraft {
   key: string;
   kind: AttachmentKind;
+  section: AttachmentSection;
   label: string;
   url: string;
   /** Archivo ya guardado en el servidor; se conserva mientras no se suba otro. */
@@ -53,6 +54,7 @@ export const createGuideline = (): GuidelineDraft => ({ key: nextKey(), title: '
 export const createAttachment = (): AttachmentDraft => ({
   key: nextKey(),
   kind: 'file',
+  section: 'document',
   label: '',
   url: '',
   filePath: null,
@@ -90,11 +92,11 @@ export function snapshotOf(state: PolicyEditorState): string {
 }
 
 function attachmentPayload(attachment: AttachmentDraft, newFiles: File[]) {
-  const { kind, label } = attachment;
-  if (kind !== 'file') return { kind, label, url: attachment.url };
-  if (!attachment.file) return { kind, label, filePath: attachment.filePath };
+  const { kind, section, label } = attachment;
+  if (kind !== 'file') return { kind, section, label, url: attachment.url };
+  if (!attachment.file) return { kind, section, label, filePath: attachment.filePath };
   newFiles.push(attachment.file);
-  return { kind, label, fileIndex: newFiles.length - 1 };
+  return { kind, section, label, fileIndex: newFiles.length - 1 };
 }
 
 /**

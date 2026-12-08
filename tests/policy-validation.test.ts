@@ -44,7 +44,7 @@ test('no existen las clasificaciones confidencial ni restringida', () => {
 });
 
 test('rechaza un anexo con dirección que no es http', () => {
-  const attachments = JSON.stringify([{ kind: 'link', label: 'Malo', url: 'javascript:alert(1)' }]);
+  const attachments = JSON.stringify([{ kind: 'link', section: 'document', label: 'Malo', url: 'javascript:alert(1)' }]);
   expect(parse(validForm({ attachments })).success).toBe(false);
 });
 
@@ -64,7 +64,7 @@ test('los mensajes de las listas nombran el elemento', () => {
     { title: 'Uno', body: 'Texto' },
     { title: ' ', body: 'Texto' },
   ]);
-  const attachments = JSON.stringify([{ kind: 'link', label: 'Sitio', url: 'sitio.com' }]);
+  const attachments = JSON.stringify([{ kind: 'link', section: 'document', label: 'Sitio', url: 'sitio.com' }]);
   expect(messagesOf(parse(validForm({ guidelines })))).toContain('Lineamiento 2: el título es obligatorio.');
   expect(messagesOf(parse(validForm({ attachments })))).toContain(
     'Anexo 1: escribe una dirección web completa, que empiece con https://',
@@ -72,8 +72,8 @@ test('los mensajes de las listas nombran el elemento', () => {
 });
 
 test('un anexo de archivo exige ruta o índice de archivo', () => {
-  const withoutSource = JSON.stringify([{ kind: 'file', label: 'Formato' }]);
-  const withIndex = JSON.stringify([{ kind: 'file', label: 'Formato', fileIndex: 0 }]);
+  const withoutSource = JSON.stringify([{ kind: 'file', section: 'document', label: 'Formato' }]);
+  const withIndex = JSON.stringify([{ kind: 'file', section: 'document', label: 'Formato', fileIndex: 0 }]);
   expect(parse(validForm({ attachments: withoutSource })).success).toBe(false);
   expect(parse(validForm({ attachments: withIndex })).success).toBe(true);
 });
@@ -107,4 +107,11 @@ test('unknownAttachmentPaths solo acepta archivos que la política ya tenía', (
   expect(unknownAttachmentPaths(['policies/oficial-aa11.pdf'], policy)).toEqual([]);
   expect(unknownAttachmentPaths(['manual/secreto.pdf'], policy)).toEqual(['manual/secreto.pdf']);
   expect(unknownAttachmentPaths(['policies/otro.pdf'], null)).toEqual(['policies/otro.pdf']);
+});
+
+test('un anexo exige una sección de la lista', () => {
+  const unknownSection = JSON.stringify([{ kind: 'link', section: 'podcast', label: 'Audio', url: 'https://cap.hn/a' }]);
+  const infographic = JSON.stringify([{ kind: 'link', section: 'infographic', label: 'Pasos', url: 'https://cap.hn/a' }]);
+  expect(parse(validForm({ attachments: unknownSection })).success).toBe(false);
+  expect(parse(validForm({ attachments: infographic })).success).toBe(true);
 });
